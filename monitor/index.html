@@ -78,7 +78,7 @@ function tampil() {
   const kartu = list.slice(0, 200).map(x => {
     const d = el('div', 'item' + (x.telat ? ' telat' : ''));
     const atas = el('div', 'atas');
-    atas.append(el('b', '', x.no), el('span', 'cap ' + warna(x.status), x.status));
+    atas.append(el('b', '', x.no), el('span', 'cap ' + warna(x.status), x.rev ? 'Revisi ' + x.rev + ' - ' + x.status.toLowerCase() : x.status));
     d.append(atas, el('div', 'kecil', [x.jenis + (x.sumber === 'Kas' ? ' Kas' : ''), x.cabang, tgl(x.tgl), x.ket].filter(Boolean).join(' · ')));
     let uang = 'Nilai ' + rp(x.nilai);
     if (x.dibayar) uang += ' · dibayar ' + rp(x.dibayar);
