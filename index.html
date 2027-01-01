@@ -44,6 +44,11 @@
    <span class="isi"><b>Monitoring Pengajuan</b><span>Cek status kasbon, LPJ, dan reimburs: disetujui, ditolak, sudah dibayar, atau belum LPJ.</span><small>Pengguna: Cabang dan pusat · perlu PIN</small></span>
    <span class="go" aria-hidden="true">&rsaquo;</span>
   </a>
+  <a class="card" style="--c:#0f6b73" href="kasbon/vendor/">
+   <span class="no">6</span>
+   <span class="isi"><b>Invoice Vendor</b><span>Input tagihan vendor beserta PDF-nya untuk diajukan pembayaran. Vendor baru wajib melampirkan NPWP.</span><small>Pengguna: Cabang dan pusat · perlu PIN</small></span>
+   <span class="go" aria-hidden="true">&rsaquo;</span>
+  </a>
 <footer>Lupa PIN? Hubungi finance pusat.<br>Jangan bagikan PIN ke pihak luar.</footer>
 </main>
 <script>fetch('invoice/').then(r=>r.text()).then(t=>{const m=t.match(/const ASET = \{"logo": "([^"]+)"/);if(m){const i=document.getElementById('logo');i.src='data:image/jpeg;base64,'+m[1];i.hidden=false}}).catch(()=>{})</script>
