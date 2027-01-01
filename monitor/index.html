@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Monitoring Pengajuan GLOSSI</title>
+<style>
+ body{font-family:Arial,sans-serif;max-width:720px;margin:0 auto;padding:12px;color:#1c2733;background:#fff}
+ h2{margin:8px 0} h3{margin:4px 0 12px;font-size:15px}
+ input,select{box-sizing:border-box;padding:9px;border:1px solid #bbc4ce;border-radius:6px;font-size:15px;background:#fff}
+ button{padding:10px 14px;border:0;border-radius:6px;background:#0b5394;color:#fff;font-size:15px;cursor:pointer}
+ button:disabled{opacity:.5}
+ #ringkas{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+ #ringkas button{background:#f2f4f7;color:#1c2733;text-align:left;border:2px solid transparent;font-size:13px}
+ #ringkas button b{display:block;font-size:22px} #ringkas button.on{border-color:#0b5394;background:#e8f1fa}
+ #saring{display:flex;flex-wrap:wrap;gap:8px} #saring>*{flex:1 1 140px;min-width:0}
+ .item{border:1px solid #dde3ea;border-radius:8px;padding:10px;margin-top:8px;font-size:14px;line-height:1.5}
+ .item.telat{border-left:5px solid #c0392b}
+ .atas{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap} .atas b{overflow-wrap:anywhere}
+ .cap{font-size:12px;border-radius:10px;padding:2px 8px;background:#e8edf2;white-space:nowrap}
+ .cap.ok{background:#dff3e3} .cap.warn{background:#fff0c9} .cap.no{background:#fde0dc}
+ .kecil{color:#52606d;font-size:13px} .merah{color:#c0392b}
+ .hide{display:none!important} #pesan{margin:14px 0;font-weight:bold}
+</style></head><body>
+<h2>PT Global Logistik Agensi</h2>
+<h3>Monitoring Pengajuan Dana</h3>
+<div id="login"><input id="pin" type="password" inputmode="numeric" placeholder="PIN" aria-label="PIN"> <button id="masuk">Masuk</button></div>
+<div id="app" class="hide">
+ <div class="kecil">Data per <span id="waktu"></span> WIB · <button id="muat" style="padding:4px 10px;font-size:13px">Muat ulang</button></div>
+ <div id="ringkas"></div>
+ <div id="saring">
+  <select id="fCabang" aria-label="Cabang"></select>
+  <select id="fJenis" aria-label="Jenis"><option value="">Semua jenis</option><option>Kasbon</option><option>LPJ</option><option>Reimburs</option></select>
+  <select id="fSumber" aria-label="Sumber"><option value="">Ops + Kas</option><option value="Ops">Operasional (project)</option><option value="Kas">Expense kas</option></select>
+  <input id="cari" placeholder="Cari nomor / kapal" aria-label="Cari">
+ </div>
+ <div id="daftar"></div>
+ <p class="kecil">Garis merah = menunggu cek atau bayar lebih dari 3 hari, atau kasbon sudah dibayar lebih dari 14 hari tanpa LPJ. Pengajuan yang sudah selesai ditampilkan 60 hari.</p>
+</div>
+<div id="pesan"></div>
+<script>
+const $ = id => document.getElementById(id);
+const API = 'https://script.google.com/macros/s/AKfycbwbMtQ7jUxRCJkQFS4pIYWimo7I3rQhh9SXhTp0akZV8q7SN7UEuqk--LtXMdkaIA0K/exec';
+let PIN = '', DATA = null, TAB = 'buka';
+// tanpa cookie: akun Google yang sedang login di browser tidak ikut terbawa
+const server = async (fn, ...args) => {
+  let r;
+  try { r = await (await fetch(API, {method: 'POST', credentials: 'omit', body: JSON.stringify({fn, args})})).json(); }
+  catch (e) { throw new Error('Tidak ada jawaban dari server. Cek internet lalu coba lagi.'); }
+  if (!r.ok) throw new Error(r.error);
+  return r.data;
+};
+const rp = n => (n < 0 ? '-' : '') + 'Rp ' + Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const tgl = s => s ? s.split('-').reverse().join('/') : '-';
+const TABS = [
+  ['buka', 'Belum selesai', x => !x.selesai],
+  ['cek', 'Menunggu cek', x => x.status === 'Menunggu cek'],
+  ['tolak', 'Ditolak', x => x.status === 'Ditolak'],
+  ['bayar', 'Menunggu bayar', x => !x.selesai && (x.status === 'Belum dibayar' || x.status === 'Dibayar sebagian')],
+  ['lpj', 'Kasbon belum LPJ', x => x.belumLpj],
+  ['lama', 'Terlalu lama', x => x.telat],
+  ['selesai', 'Selesai', x => x.selesai]
+];
+const el = (tag, cls, teks) => { const e = document.createElement(tag); if (cls) e.className = cls; if (teks != null) e.textContent = teks; return e; };
+const warna = s => /^(Lunas|Sudah LPJ|Dibayar)$/.test(s) ? 'ok' : s === 'Ditolak' ? 'no' : 'warn';
+
+function tampil() {
+  const c = $('fCabang').value, j = $('fJenis').value, s = $('fSumber').value, q = $('cari').value.trim().toLowerCase();
+  const saring = DATA.data.filter(x => (!c || x.cabang === c) && (!j || x.jenis === j) && (!s || x.sumber === s) &&
+    (!q || (x.no + ' ' + x.ket).toLowerCase().includes(q)));
+  $('ringkas').replaceChildren(...TABS.map(([id, nama, f]) => {
+    const b = el('button', id === TAB ? 'on' : '', nama);
+    b.prepend(el('b', '', saring.filter(f).length));
+    b.onclick = () => { TAB = id; tampil(); };
+    return b;
+  }));
+  const list = saring.filter(TABS.find(t => t[0] === TAB)[2])
+    .sort((a, b) => TAB === 'selesai' ? b.tgl.localeCompare(a.tgl) : (b.telat - a.telat) || a.tgl.localeCompare(b.tgl));
+  const kartu = list.slice(0, 200).map(x => {
+    const d = el('div', 'item' + (x.telat ? ' telat' : ''));
+    const atas = el('div', 'atas');
+    atas.append(el('b', '', x.no), el('span', 'cap ' + warna(x.status), x.status));
+    d.append(atas, el('div', 'kecil', [x.jenis + (x.sumber === 'Kas' ? ' Kas' : ''), x.cabang, tgl(x.tgl), x.ket].filter(Boolean).join(' · ')));
+    let uang = 'Nilai ' + rp(x.nilai);
+    if (x.dibayar) uang += ' · dibayar ' + rp(x.dibayar);
+    if (x.sisa) uang += x.sisa > 0 ? ' · sisa ' + rp(x.sisa) : ' · cabang kembalikan ' + rp(-x.sisa);
+    d.append(el('div', '', uang));
+    const ket = [x.lpj, x.umur != null ? x.umur + ' hari' : ''].filter(Boolean).join(' · ');
+    if (ket) d.append(el('div', x.telat ? 'merah' : 'kecil', ket));
+    if (x.alasan) d.append(el('div', 'merah', 'Alasan: ' + x.alasan));
+    return d;
+  });
+  if (!list.length) kartu.push(el('p', 'kecil', 'Tidak ada pengajuan.'));
+  if (list.length > 200) kartu.push(el('p', 'kecil', 'Ditampilkan 200 dari ' + list.length + '. Saring untuk mempersempit.'));
+  $('daftar').replaceChildren(...kartu);
+}
+
+async function muat() {
+  $('pesan').textContent = 'Memuat...';
+  $('masuk').disabled = $('muat').disabled = true;
+  try {
+    DATA = await server('getMonitor', PIN);
+    const pilih = $('fCabang').value;
+    const cabang = [...new Set(DATA.data.map(x => x.cabang).filter(Boolean))].sort();
+    $('fCabang').replaceChildren(new Option('Semua cabang', ''), ...cabang.map(c => new Option(c, c)));
+    $('fCabang').value = cabang.includes(pilih) ? pilih : '';
+    $('fCabang').classList.toggle('hide', !DATA.pusat);
+    $('waktu').textContent = DATA.waktu;
+    $('login').classList.add('hide'); $('app').classList.remove('hide');
+    $('pesan').textContent = '';
+    tampil();
+  } catch (e) { $('pesan').textContent = e.message; }
+  $('masuk').disabled = $('muat').disabled = false;
+}
+$('masuk').onclick = () => { PIN = $('pin').value.trim(); muat(); };
+$('pin').onkeydown = e => { if (e.key === 'Enter') $('masuk').click(); };
+$('muat').onclick = muat;
+['fCabang', 'fJenis', 'fSumber'].forEach(i => $(i).onchange = tampil);
+$('cari').oninput = tampil;
+</script></body></html>
