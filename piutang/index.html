@@ -14,10 +14,10 @@
  #kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
  .k{background:#f2f4f7;border-radius:8px;padding:10px;border-left:5px solid #0b2a4a}
  .k b{display:block;font-size:19px;margin-top:2px} .k span{font-size:12px;color:#52606d}
- .k.b{border-color:#1f5fa8}.k.y{border-color:#f2b705}.k.r{border-color:#c0392b}
+ .k.w3{border-color:#2e8b57}.k.w4{border-color:#7b3fa0}
  .bar{display:flex;height:16px;background:#eef1f5;border-radius:3px;overflow:hidden}
  .bar i{display:block;height:100%}
- .c26{background:#1f5fa8}.c25{background:#f2b705}.c20{background:#c0392b}
+ .k.w0{border-color:#1f5fa8}.k.w1{border-color:#f2b705}.k.w2{border-color:#c0392b}
  .leg{font-size:12px;color:#52606d;display:flex;gap:14px;flex-wrap:wrap;margin:6px 0}
  .leg s{display:inline-block;width:11px;height:11px;margin-right:4px;vertical-align:-1px;text-decoration:none}
  table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px}
@@ -49,10 +49,9 @@
   <button id="cetakRingkas" class="abu" style="flex:0 0 auto;align-self:flex-end">Cetak PDF</button>
  </div>
  <div id="kpi"></div>
- <div class="leg"><span><s class="c26"></s>2026</span><span><s class="c25"></s>2025</span><span><s class="c20"></s>2020-2024</span></div>
- <div class="wrap"><table id="tabel"><thead><tr><th>Customer</th><th>Cabang</th><th class="n">Inv</th><th class="n">2026</th><th class="n">2025</th><th class="n">2020-2024</th><th class="n">Total</th><th style="width:22%">Komposisi</th><th></th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+ <div class="leg" id="leg"></div>
+ <div class="wrap"><table id="tabel"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
  <div id="rincian" class="hide"></div>
- <p class="kecil">Piutang = tagihan dikurangi pembayaran yang tanggalnya sampai dengan tanggal posisi. Tahun mengikuti tanggal invoice (bila kosong, dari nomor invoice). Data dari FEST; beberapa invoice lama masih memuat selisih pencatatan.</p>
 </div>
 <div id="pesan"></div>
 <div id="cetak"></div>
@@ -78,7 +77,20 @@ const tahun = r => {
   let m = r[3].match(/\/(20\d\d)\b/); if (m) return +m[1];
   m = r[3].match(/-(\d\d)\d\d-/); return m ? 2000 + +m[1] : 2026;
 };
-const grup = t => t >= 2026 ? 0 : t === 2025 ? 1 : 2;
+// kolom tahun mengikuti data: tahun >= 2026 masing-masing satu kolom, 2025 satu kolom, 2024 ke bawah digabung
+const WARNA = {2029: '#7b3fa0', 2028: '#e67e22', 2027: '#2e8b57', 2026: '#1f5fa8', 2025: '#f2b705', 0: '#c0392b'};
+let COLS = [];
+const kunci = t => t >= 2025 ? t : 0;
+function bangunKolom() {
+  const th = [...new Set(D.data.map(r => kunci(tahun(r))))].filter(k => k >= 2026);
+  const ada = new Set(th); [2026, 2025].forEach(k => ada.add(k)); ada.add(0);   // 2026, 2025 dan gabungan lama selalu tampil
+  const lama = Math.min(...D.data.map(r => tahun(r)).filter(t => t < 2025), 2020);
+  COLS = [...ada].sort((a, b) => (b || -1) - (a || -1)).map(k => ({k, nama: k ? String(k) : (lama < 2020 ? 's.d. 2024' : '2020-2024'), warna: WARNA[k] || '#52606d'}));
+  $('leg').replaceChildren(...COLS.map(c => { const sp = el('span'), sw = el('s'); sw.style.background = c.warna; sp.append(sw, c.nama); return sp; }));
+  const hr = el('tr'); ['Customer', 'Cabang', 'Inv', ...COLS.map(c => c.nama), 'Total', 'Komposisi', ''].forEach((x, i) => { const n = i === 2 || (i > 2 && i < COLS.length + 4); const th = el('th', n ? 'n' : '', x); if (x === 'Komposisi') th.style.width = '22%'; hr.append(th); });
+  $('tabel').tHead.replaceChildren(hr);
+}
+const idx = r => COLS.findIndex(c => c.k === kunci(tahun(r)));
 
 function saring() {
   const c = $('fCabang').value, o = $('fOwner').value, q = $('cari').value.trim().toLowerCase();
@@ -88,29 +100,29 @@ function per(rows) {
   const m = new Map();
   rows.forEach(r => {
     let x = m.get(r[0]);
-    if (!x) m.set(r[0], x = {owner: r[0], cab: new Set(), n: 0, g: [0, 0, 0], tot: 0, rows: []});
-    x.cab.add(r[2]); x.n++; x.g[grup(tahun(r))] += r[7]; x.tot += r[7]; x.rows.push(r);
+    if (!x) m.set(r[0], x = {owner: r[0], cab: new Set(), n: 0, g: COLS.map(() => 0), tot: 0, rows: []});
+    x.cab.add(r[2]); x.n++; x.g[idx(r)] += r[7]; x.tot += r[7]; x.rows.push(r);
   });
   return [...m.values()].sort((a, b) => b.tot - a.tot);
 }
-const jumlahkan = L => L.reduce((s, x) => [s[0] + x.g[0], s[1] + x.g[1], s[2] + x.g[2], s[3] + x.tot, s[4] + x.n], [0, 0, 0, 0, 0]);
+const jumlahkan = L => L.reduce((s, x) => ({g: s.g.map((v, i) => v + x.g[i]), tot: s.tot + x.tot, n: s.n + x.n}), {g: COLS.map(() => 0), tot: 0, n: 0});
 
 function tampil() {
   const L = per(saring()), T = jumlahkan(L), maks = L.length ? L[0].tot : 1;
-  $('kpi').replaceChildren(...[['Total piutang', rp(T[3]), ''], ['2026', rp(T[0]), 'b'], ['2025', rp(T[1]), 'y'], ['2020-2024', rp(T[2]), 'r'],
-    ['Customer / invoice', L.length + ' / ' + T[4], '']].map(([a, b, c]) => { const d = el('div', 'k ' + c); d.append(el('span', '', a), el('b', '', b)); return d; }));
+  $('kpi').replaceChildren(...[['Total piutang', rp(T.tot), ''], ...COLS.map((c, i) => [c.nama, rp(T.g[i]), 'w' + (c.k >= 2027 ? (c.k - 2024) : c.k === 2026 ? 0 : c.k === 2025 ? 1 : 2)]),
+    ['Customer / invoice', L.length + ' / ' + T.n, '']].map(([a, b, c]) => { const d = el('div', 'k ' + c); d.append(el('span', '', a), el('b', '', b)); return d; }));
   const tb = $('tabel').tBodies[0]; tb.replaceChildren();
   L.forEach(x => {
     const tr = el('tr'), pct = v => (maks ? v / maks * 100 : 0) + '%';
     const bar = el('div', 'bar');
-    ['c26', 'c25', 'c20'].forEach((k, i) => { const s = el('i', k); s.style.width = pct(x.g[i]); bar.append(s); });
+    COLS.forEach((c, i) => { const s = el('i'); s.style.background = c.warna; s.style.width = pct(x.g[i]); bar.append(s); });
     const b = el('button', 'kecilbtn', 'Rincian'); b.onclick = () => rincian(x.owner);
-    const cells = [el('td', '', x.owner), el('td', '', [...x.cab].sort().join(', ')), el('td', 'n', x.n), el('td', 'n', ang(x.g[0])), el('td', 'n', ang(x.g[1])), el('td', 'n', ang(x.g[2])), el('td', 'n', ang(x.tot)), el('td'), el('td')];
-    cells[7].append(bar); cells[8].append(b); tr.append(...cells); tb.append(tr);
+    const cells = [el('td', '', x.owner), el('td', '', [...x.cab].sort().join(', ')), el('td', 'n', x.n), ...x.g.map(v => el('td', 'n', ang(v))), el('td', 'n', ang(x.tot)), el('td'), el('td')];
+    cells[cells.length - 2].append(bar); cells[cells.length - 1].append(b); tr.append(...cells); tb.append(tr);
   });
-  if (!L.length) { const tr = el('tr'), td = el('td', 'kecil', 'Tidak ada piutang.'); td.colSpan = 9; tr.append(td); tb.append(tr); }
+  if (!L.length) { const tr = el('tr'), td = el('td', 'kecil', 'Tidak ada piutang.'); td.colSpan = COLS.length + 6; tr.append(td); tb.append(tr); }
   const ft = $('tabel').tFoot; ft.replaceChildren();
-  const tr = el('tr'); [['TOTAL', ''], ['', ''], ['n', T[4]], ['n', ang(T[0])], ['n', ang(T[1])], ['n', ang(T[2])], ['n', ang(T[3])], ['', ''], ['', '']].forEach(([c, t]) => tr.append(el('td', c, t))); ft.append(tr);
+  const tr = el('tr'); [['', 'TOTAL'], ['', ''], ['n', T.n], ...T.g.map(v => ['n', ang(v)]), ['n', ang(T.tot)], ['', ''], ['', '']].forEach(([c, t]) => tr.append(el('td', c, t))); ft.append(tr);
   if (BUKA && L.some(x => x.owner === BUKA)) rincian(BUKA, true); else { BUKA = ''; $('rincian').classList.add('hide'); }
 }
 
@@ -146,11 +158,11 @@ function cetak(owner) {
   if (owner) isi = tabelRincian(owner, rows.filter(r => r[0] === owner).sort((a, b) => (a[4] || '').localeCompare(b[4] || '') || a[3].localeCompare(b[3])));
   else {
     isi = el('table'); const h = el('thead'), hr = el('tr');
-    ['No', 'Customer', 'Cabang', 'Inv', '2026', '2025', '2020-2024', 'Total'].forEach((x, i) => hr.append(el('th', i > 2 ? 'n' : '', x))); h.append(hr); isi.append(h);
+    ['No', 'Customer', 'Cabang', 'Inv', ...COLS.map(c => c.nama), 'Total'].forEach((x, i) => hr.append(el('th', i > 2 ? 'n' : '', x))); h.append(hr); isi.append(h);
     const b = el('tbody'), L = per(rows), T = jumlahkan(L);
-    L.forEach((x, i) => { const tr = el('tr'); [[i + 1, ''], [x.owner, ''], [[...x.cab].sort().join(', '), ''], [x.n, 'n'], [ang(x.g[0]), 'n'], [ang(x.g[1]), 'n'], [ang(x.g[2]), 'n'], [ang(x.tot), 'n']].forEach(([v, k]) => tr.append(el('td', k, v))); b.append(tr); });
+    L.forEach((x, i) => { const tr = el('tr'); [[i + 1, ''], [x.owner, ''], [[...x.cab].sort().join(', '), ''], [x.n, 'n'], ...x.g.map(v => [ang(v), 'n']), [ang(x.tot), 'n']].forEach(([v, k]) => tr.append(el('td', k, v))); b.append(tr); });
     isi.append(b); const f = el('tfoot'), fr = el('tr');
-    [['', ''], ['', 'TOTAL'], ['', ''], ['n', T[4]], ['n', ang(T[0])], ['n', ang(T[1])], ['n', ang(T[2])], ['n', ang(T[3])]].forEach(([k, v]) => fr.append(el('td', k, v))); f.append(fr); isi.append(f);
+    [['', ''], ['', 'TOTAL'], ['', ''], ['n', T.n], ...T.g.map(v => ['n', ang(v)]), ['n', ang(T.tot)]].forEach(([k, v]) => fr.append(el('td', k, v))); f.append(fr); isi.append(f);
   }
   c.replaceChildren(judul, sub, isi);
   document.title = 'Piutang Usaha ' + (owner || 'per Customer') + ' ' + D.tanggal;
@@ -173,7 +185,7 @@ async function muat() {
   $('masuk').disabled = $('muat').disabled = true;
   try {
     D = await server('getPiutang', PIN, D && D.pusat ? $('fTgl').value : '');
-    isiPilihan();
+    bangunKolom(); isiPilihan();
     $('lCab').classList.toggle('hide', !D.pusat); $('lTgl').classList.toggle('hide', !D.pusat);
     $('judulcab').textContent = D.pusat ? '' : 'Cabang ' + D.cabang + ' · ';
     $('fTgl').max = D.hariIni; $('fTgl').value = D.tanggal;
