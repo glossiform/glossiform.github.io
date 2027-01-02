@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Piutang Usaha per Customer - GLOSSI</title>
+<style>
+ body{font-family:Arial,sans-serif;max-width:960px;margin:0 auto;padding:12px;color:#1c2733;background:#fff}
+ h2{margin:8px 0} h3{margin:4px 0 12px;font-size:15px}
+ input,select{box-sizing:border-box;padding:9px;border:1px solid #bbc4ce;border-radius:6px;font-size:15px;background:#fff}
+ button{padding:10px 14px;border:0;border-radius:6px;background:#0b5394;color:#fff;font-size:15px;cursor:pointer}
+ button.kecilbtn{padding:5px 10px;font-size:13px} button.abu{background:#52606d} button:disabled{opacity:.5}
+ #saring{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0} #saring>*{flex:1 1 150px;min-width:0}
+ #saring label{flex:1 1 150px;font-size:12px;color:#52606d;display:flex;flex-direction:column;gap:2px}
+ #kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+ .k{background:#f2f4f7;border-radius:8px;padding:10px;border-left:5px solid #0b2a4a}
+ .k b{display:block;font-size:19px;margin-top:2px} .k span{font-size:12px;color:#52606d}
+ .k.b{border-color:#1f5fa8}.k.y{border-color:#f2b705}.k.r{border-color:#c0392b}
+ .bar{display:flex;height:16px;background:#eef1f5;border-radius:3px;overflow:hidden}
+ .bar i{display:block;height:100%}
+ .c26{background:#1f5fa8}.c25{background:#f2b705}.c20{background:#c0392b}
+ .leg{font-size:12px;color:#52606d;display:flex;gap:14px;flex-wrap:wrap;margin:6px 0}
+ .leg s{display:inline-block;width:11px;height:11px;margin-right:4px;vertical-align:-1px;text-decoration:none}
+ table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px}
+ th{background:#1f3864;color:#fff;text-align:left;padding:6px;position:sticky;top:0}
+ td{padding:6px;border-bottom:1px solid #e3e8ee;vertical-align:top}
+ .n{text-align:right;white-space:nowrap} tfoot td{font-weight:bold;background:#f2f4f7}
+ .kecil{color:#52606d;font-size:13px} .hide{display:none!important} #pesan{margin:14px 0;font-weight:bold}
+ .wrap{overflow-x:auto}
+ #rincian{border:2px solid #0b5394;border-radius:8px;padding:10px;margin:12px 0}
+ #cetak{display:none}
+ @media print{
+  @page{size:A4 landscape;margin:12mm}
+  body.printing>*{display:none!important}
+  body.printing>#cetak{display:block!important}
+  #cetak h2{margin:0} #cetak table{font-size:10px} #cetak th{position:static;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #cetak tfoot td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ }
+</style></head><body>
+<h2>PT Global Logistik Agensi</h2>
+<h3>Piutang Usaha per Customer</h3>
+<div id="login"><input id="pin" type="password" inputmode="numeric" placeholder="PIN" aria-label="PIN"> <button id="masuk">Masuk</button></div>
+<div id="app" class="hide">
+ <div class="kecil"><span id="judulcab"></span>Posisi per <b id="posisi"></b> · dimuat <span id="waktu"></span> WIB · <button id="muat" class="kecilbtn">Muat ulang</button></div>
+ <div id="saring">
+  <label id="lTgl">Per tanggal<input id="fTgl" type="date"></label>
+  <label id="lCab">Cabang<select id="fCabang"></select></label>
+  <label>Customer<select id="fOwner"></select></label>
+  <label>Cari<input id="cari" placeholder="Nama customer / no. invoice"></label>
+  <button id="cetakRingkas" class="abu" style="flex:0 0 auto;align-self:flex-end">Cetak PDF</button>
+ </div>
+ <div id="kpi"></div>
+ <div class="leg"><span><s class="c26"></s>2026</span><span><s class="c25"></s>2025</span><span><s class="c20"></s>2020-2024</span></div>
+ <div class="wrap"><table id="tabel"><thead><tr><th>Customer</th><th>Cabang</th><th class="n">Inv</th><th class="n">2026</th><th class="n">2025</th><th class="n">2020-2024</th><th class="n">Total</th><th style="width:22%">Komposisi</th><th></th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+ <div id="rincian" class="hide"></div>
+ <p class="kecil">Piutang = tagihan dikurangi pembayaran yang tanggalnya sampai dengan tanggal posisi. Tahun mengikuti tanggal invoice (bila kosong, dari nomor invoice). Data dari FEST; beberapa invoice lama masih memuat selisih pencatatan.</p>
+</div>
+<div id="pesan"></div>
+<div id="cetak"></div>
+<script>
+const $ = id => document.getElementById(id);
+const API = 'https://script.google.com/macros/s/AKfycbwbMtQ7jUxRCJkQFS4pIYWimo7I3rQhh9SXhTp0akZV8q7SN7UEuqk--LtXMdkaIA0K/exec';
+let PIN = '', D = null, BUKA = '';
+// tanpa cookie: akun Google yang sedang login di browser tidak ikut terbawa
+const server = async (fn, ...args) => {
+  let r;
+  try { r = await (await fetch(API, {method: 'POST', credentials: 'omit', body: JSON.stringify({fn, args})})).json(); }
+  catch (e) { throw new Error('Tidak ada jawaban dari server. Cek internet lalu coba lagi.'); }
+  if (!r.ok) throw new Error(r.error);
+  return r.data;
+};
+const rp = n => (n < 0 ? '-' : '') + 'Rp ' + Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const ang = n => (n < 0 ? '-' : '') + Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const tgl = s => s ? s.split('-').reverse().join('/') : '-';
+const el = (tag, cls, teks) => { const e = document.createElement(tag); if (cls) e.className = cls; if (teks != null) e.textContent = teks; return e; };
+// kolom data: 0 owner, 1 kapal, 2 cabang, 3 no, 4 tgl, 5 jumlah, 6 terbayar, 7 piutang
+const tahun = r => {
+  if (r[4]) return +r[4].slice(0, 4);
+  let m = r[3].match(/\/(20\d\d)\b/); if (m) return +m[1];
+  m = r[3].match(/-(\d\d)\d\d-/); return m ? 2000 + +m[1] : 2026;
+};
+const grup = t => t >= 2026 ? 0 : t === 2025 ? 1 : 2;
+
+function saring() {
+  const c = $('fCabang').value, o = $('fOwner').value, q = $('cari').value.trim().toLowerCase();
+  return D.data.filter(r => (!c || r[2] === c) && (!o || r[0] === o) && (!q || (r[0] + ' ' + r[3] + ' ' + r[1]).toLowerCase().includes(q)));
+}
+function per(rows) {
+  const m = new Map();
+  rows.forEach(r => {
+    let x = m.get(r[0]);
+    if (!x) m.set(r[0], x = {owner: r[0], cab: new Set(), n: 0, g: [0, 0, 0], tot: 0, rows: []});
+    x.cab.add(r[2]); x.n++; x.g[grup(tahun(r))] += r[7]; x.tot += r[7]; x.rows.push(r);
+  });
+  return [...m.values()].sort((a, b) => b.tot - a.tot);
+}
+const jumlahkan = L => L.reduce((s, x) => [s[0] + x.g[0], s[1] + x.g[1], s[2] + x.g[2], s[3] + x.tot, s[4] + x.n], [0, 0, 0, 0, 0]);
+
+function tampil() {
+  const L = per(saring()), T = jumlahkan(L), maks = L.length ? L[0].tot : 1;
+  $('kpi').replaceChildren(...[['Total piutang', rp(T[3]), ''], ['2026', rp(T[0]), 'b'], ['2025', rp(T[1]), 'y'], ['2020-2024', rp(T[2]), 'r'],
+    ['Customer / invoice', L.length + ' / ' + T[4], '']].map(([a, b, c]) => { const d = el('div', 'k ' + c); d.append(el('span', '', a), el('b', '', b)); return d; }));
+  const tb = $('tabel').tBodies[0]; tb.replaceChildren();
+  L.forEach(x => {
+    const tr = el('tr'), pct = v => (maks ? v / maks * 100 : 0) + '%';
+    const bar = el('div', 'bar');
+    ['c26', 'c25', 'c20'].forEach((k, i) => { const s = el('i', k); s.style.width = pct(x.g[i]); bar.append(s); });
+    const b = el('button', 'kecilbtn', 'Rincian'); b.onclick = () => rincian(x.owner);
+    const cells = [el('td', '', x.owner), el('td', '', [...x.cab].sort().join(', ')), el('td', 'n', x.n), el('td', 'n', ang(x.g[0])), el('td', 'n', ang(x.g[1])), el('td', 'n', ang(x.g[2])), el('td', 'n', ang(x.tot)), el('td'), el('td')];
+    cells[7].append(bar); cells[8].append(b); tr.append(...cells); tb.append(tr);
+  });
+  if (!L.length) { const tr = el('tr'), td = el('td', 'kecil', 'Tidak ada piutang.'); td.colSpan = 9; tr.append(td); tb.append(tr); }
+  const ft = $('tabel').tFoot; ft.replaceChildren();
+  const tr = el('tr'); [['TOTAL', ''], ['', ''], ['n', T[4]], ['n', ang(T[0])], ['n', ang(T[1])], ['n', ang(T[2])], ['n', ang(T[3])], ['', ''], ['', '']].forEach(([c, t]) => tr.append(el('td', c, t))); ft.append(tr);
+  if (BUKA && L.some(x => x.owner === BUKA)) rincian(BUKA, true); else { BUKA = ''; $('rincian').classList.add('hide'); }
+}
+
+function tabelRincian(owner, rows) {
+  const t = el('table'), h = el('thead'), hr = el('tr');
+  ['No', 'Nomor Invoice', 'Tgl Invoice', 'Kapal', 'Cabang', 'Jumlah Invoice', 'Terbayar', 'Piutang'].forEach((x, i) => hr.append(el('th', i > 4 ? 'n' : '', x))); h.append(hr); t.append(h);
+  const b = el('tbody'); let s = [0, 0, 0];
+  rows.forEach((r, i) => { const tr = el('tr'); [[i + 1, ''], [r[3], ''], [tgl(r[4]), ''], [r[1], ''], [r[2], ''], [ang(r[5]), 'n'], [ang(r[6]), 'n'], [ang(r[7]), 'n']].forEach(([v, c]) => tr.append(el('td', c, v))); b.append(tr); s[0] += r[5]; s[1] += r[6]; s[2] += r[7]; });
+  t.append(b);
+  const f = el('tfoot'), fr = el('tr'); [['', 'TOTAL'], ['', ''], ['', ''], ['', ''], ['', ''], ['n', ang(s[0])], ['n', ang(s[1])], ['n', ang(s[2])]].forEach(([c, v]) => fr.append(el('td', c, v))); f.append(fr); t.append(f);
+  return t;
+}
+function rincian(owner, diam) {
+  BUKA = owner;
+  const rows = saring().filter(r => r[0] === owner).sort((a, b) => (a[4] || '').localeCompare(b[4] || '') || a[3].localeCompare(b[3]));
+  const box = $('rincian'); box.classList.remove('hide');
+  const top = el('div'); top.style.cssText = 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center';
+  const jd = el('b', '', 'Rincian ' + owner + ' (' + rows.length + ' invoice, posisi ' + tgl(D.tanggal) + ')');
+  const p = el('button', 'kecilbtn abu', 'Cetak PDF rincian'); p.onclick = () => cetak(owner);
+  const x = el('button', 'kecilbtn', 'Tutup'); x.onclick = () => { BUKA = ''; box.classList.add('hide'); };
+  const bt = el('span'); bt.style.cssText = 'display:flex;gap:6px'; bt.append(p, x); top.append(jd, bt);
+  const w = el('div', 'wrap'); w.append(tabelRincian(owner, rows));
+  box.replaceChildren(top, w);
+  if (!diam) box.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+function cetak(owner) {
+  const c = $('cetak'), rows = saring();
+  const info = [D.pusat ? ($('fCabang').value ? 'Cabang ' + $('fCabang').value : 'Semua cabang') : 'Cabang ' + D.cabang, 'Posisi per ' + tgl(D.tanggal)].join(' · ');
+  const judul = el('h2', '', 'Piutang Usaha PT Global Logistik Agensi' + (owner ? ' - ' + owner : ''));
+  const sub = el('p', 'kecil', info + ' · dicetak ' + D.waktu + ' WIB'); sub.style.margin = '2px 0 8px';
+  let isi;
+  if (owner) isi = tabelRincian(owner, rows.filter(r => r[0] === owner).sort((a, b) => (a[4] || '').localeCompare(b[4] || '') || a[3].localeCompare(b[3])));
+  else {
+    isi = el('table'); const h = el('thead'), hr = el('tr');
+    ['No', 'Customer', 'Cabang', 'Inv', '2026', '2025', '2020-2024', 'Total'].forEach((x, i) => hr.append(el('th', i > 2 ? 'n' : '', x))); h.append(hr); isi.append(h);
+    const b = el('tbody'), L = per(rows), T = jumlahkan(L);
+    L.forEach((x, i) => { const tr = el('tr'); [[i + 1, ''], [x.owner, ''], [[...x.cab].sort().join(', '), ''], [x.n, 'n'], [ang(x.g[0]), 'n'], [ang(x.g[1]), 'n'], [ang(x.g[2]), 'n'], [ang(x.tot), 'n']].forEach(([v, k]) => tr.append(el('td', k, v))); b.append(tr); });
+    isi.append(b); const f = el('tfoot'), fr = el('tr');
+    [['', ''], ['', 'TOTAL'], ['', ''], ['n', T[4]], ['n', ang(T[0])], ['n', ang(T[1])], ['n', ang(T[2])], ['n', ang(T[3])]].forEach(([k, v]) => fr.append(el('td', k, v))); f.append(fr); isi.append(f);
+  }
+  c.replaceChildren(judul, sub, isi);
+  document.title = 'Piutang Usaha ' + (owner || 'per Customer') + ' ' + D.tanggal;
+  document.body.classList.add('printing');
+  setTimeout(() => window.print(), 50);
+}
+window.onafterprint = () => { document.body.classList.remove('printing'); document.title = 'Piutang Usaha per Customer - GLOSSI'; };
+
+function isiPilihan() {
+  const pilihO = $('fOwner').value, pilihC = $('fCabang').value;
+  const owners = [...new Set(D.data.map(r => r[0]))].sort((a, b) => a.localeCompare(b));
+  const cab = [...new Set(D.data.map(r => r[2]).filter(Boolean))].sort();
+  $('fOwner').replaceChildren(new Option('Semua customer', ''), ...owners.map(o => new Option(o, o)));
+  $('fCabang').replaceChildren(new Option('Semua cabang', ''), ...cab.map(c => new Option(c, c)));
+  $('fOwner').value = owners.includes(pilihO) ? pilihO : '';
+  $('fCabang').value = cab.includes(pilihC) ? pilihC : '';
+}
+async function muat() {
+  $('pesan').textContent = 'Memuat...';
+  $('masuk').disabled = $('muat').disabled = true;
+  try {
+    D = await server('getPiutang', PIN, D && D.pusat ? $('fTgl').value : '');
+    isiPilihan();
+    $('lCab').classList.toggle('hide', !D.pusat); $('lTgl').classList.toggle('hide', !D.pusat);
+    $('judulcab').textContent = D.pusat ? '' : 'Cabang ' + D.cabang + ' · ';
+    $('fTgl').max = D.hariIni; $('fTgl').value = D.tanggal;
+    $('posisi').textContent = tgl(D.tanggal); $('waktu').textContent = D.waktu;
+    $('login').classList.add('hide'); $('app').classList.remove('hide'); $('pesan').textContent = '';
+    tampil();
+  } catch (e) { $('pesan').textContent = e.message; }
+  $('masuk').disabled = $('muat').disabled = false;
+}
+$('masuk').onclick = () => { PIN = $('pin').value.trim(); D = null; muat(); };
+$('pin').onkeydown = e => { if (e.key === 'Enter') $('masuk').click(); };
+$('muat').onclick = muat;
+$('fTgl').onchange = () => { if ($('fTgl').value) muat(); };
+['fCabang', 'fOwner'].forEach(i => $(i).onchange = () => { BUKA = ''; tampil(); });
+$('cari').oninput = tampil;
+$('cetakRingkas').onclick = () => cetak('');
+</script></body></html>
