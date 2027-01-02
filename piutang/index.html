@@ -28,11 +28,26 @@
  .wrap{overflow-x:auto}
  #rincian{border:2px solid #0b5394;border-radius:8px;padding:10px;margin:12px 0}
  #cetak{display:none}
+ .surat{font-family:Arial,sans-serif;font-size:10.5pt;line-height:1.4;color:#000}
+ .surat .kop{position:fixed;top:8mm;left:16mm} .surat .kop img{width:26mm}
+ .surat .kaki{position:fixed;bottom:0;left:0;right:0} .surat .kaki img{width:100%;display:block}
+ .surat .alamat{position:absolute;left:16mm;bottom:25mm;font-size:8pt;line-height:1.35;font-weight:bold;color:#0b3a6b;text-align:left}
+ .surat .alamat span{font-weight:normal;color:#222}
+ .surat .draft{position:fixed;top:120mm;left:0;right:0;text-align:center;font-size:90pt;font-weight:bold;color:rgba(200,0,0,.13);transform:rotate(-30deg);z-index:9}
+ .surat table.lay{width:100%;border-collapse:collapse;margin:0} .surat table.lay>*>tr>td{padding:0;border:0}
+ .surat .isi{padding:0 16mm}
+ .surat table.hd{width:100%;border-collapse:collapse} .surat table.hd td{border:0;padding:1px 2px;font-size:10.5pt;vertical-align:top}
+ .surat table.rinci{width:100%;border-collapse:collapse;margin:6px 0;font-size:9.5pt}
+ .surat table.rinci th{background:#1f3864;color:#fff;border:1px solid #1f3864;padding:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact;position:static}
+ .surat table.rinci td{border:1px solid #999;padding:4px;background:#fff} .surat table.rinci tr.tot td{font-weight:bold}
+ .surat p{margin:7px 0;text-align:justify} .surat .hal2{page-break-before:always;padding-top:4mm}
+ .surat h4{text-align:center;margin:0 0 2px;font-size:12pt}
+
  @media print{
-  @page{size:A4 landscape;margin:12mm}
+  @page{size:A4 landscape;margin:12mm} @page surat{size:A4 portrait;margin:0} #cetak.surat{page:surat}
   body.printing>*{display:none!important}
   body.printing>#cetak{display:block!important}
-  #cetak h2{margin:0} #cetak table{font-size:10px} #cetak th{position:static;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #cetak.surat{display:block} #cetak:not(.surat) h2{margin:0} #cetak:not(.surat) table{font-size:10px} #cetak th{position:static;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #cetak tfoot td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
  }
 </style></head><body>
@@ -67,6 +82,16 @@ const server = async (fn, ...args) => {
   if (!r.ok) throw new Error(r.error);
   return r.data;
 };
+const QR = 'data:image/png;base64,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';
+const BLN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const tglPanjang = s => { const [y, m, d] = s.split('-'); return +d + ' ' + BLN[m - 1] + ' ' + y; };
+let ASET = null;
+async function muatAset() {
+  if (ASET) return ASET;
+  try { const t = await (await fetch('https://glossifest.com/invoice/')).text(); ASET = JSON.parse(t.match(/const ASET = (\{[\s\S]*?\});\n/)[1]); }
+  catch (e) { ASET = {}; }
+  return ASET;
+}
 const rp = n => (n < 0 ? '-' : '') + 'Rp ' + Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const ang = n => (n < 0 ? '-' : '') + Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const tgl = s => s ? s.split('-').reverse().join('/') : '-';
@@ -143,7 +168,15 @@ function rincian(owner, diam) {
   const jd = el('b', '', 'Rincian ' + owner + ' (' + rows.length + ' invoice, posisi ' + tgl(D.tanggal) + ')');
   const p = el('button', 'kecilbtn abu', 'Cetak PDF rincian'); p.onclick = () => cetak(owner);
   const x = el('button', 'kecilbtn', 'Tutup'); x.onclick = () => { BUKA = ''; box.classList.add('hide'); };
-  const bt = el('span'); bt.style.cssText = 'display:flex;gap:6px'; bt.append(p, x); top.append(jd, bt);
+  const bt = el('span'); bt.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap'; bt.append(p);
+  if (D.pusat) {
+    [['SKPU', 'konfirmasi'], ['SPPU', 'pemberitahuan']].forEach(([j, nm]) => {
+      const pv = el('button', 'kecilbtn abu', 'Preview ' + nm); pv.onclick = () => surat(owner, false, j);
+      const sf = el('button', 'kecilbtn', 'Buat ' + nm + ' (bernomor)'); sf.onclick = () => surat(owner, true, j);
+      bt.append(pv, sf);
+    });
+  }
+  bt.append(x); top.append(jd, bt);
   const w = el('div', 'wrap'); w.append(tabelRincian(owner, rows));
   box.replaceChildren(top, w);
   if (!diam) box.scrollIntoView({behavior: 'smooth', block: 'start'});
@@ -164,12 +197,82 @@ function cetak(owner) {
     isi.append(b); const f = el('tfoot'), fr = el('tr');
     [['', ''], ['', 'TOTAL'], ['', ''], ['n', T.n], ...T.g.map(v => ['n', ang(v)]), ['n', ang(T.tot)]].forEach(([k, v]) => fr.append(el('td', k, v))); f.append(fr); isi.append(f);
   }
-  c.replaceChildren(judul, sub, isi);
+  c.className = ''; c.replaceChildren(judul, sub, isi);
   document.title = 'Piutang Usaha ' + (owner || 'per Customer') + ' ' + D.tanggal;
   document.body.classList.add('printing');
   setTimeout(() => window.print(), 50);
 }
-window.onafterprint = () => { document.body.classList.remove('printing'); document.title = 'Piutang Usaha per Customer - GLOSSI'; };
+async function surat(owner, final, jenis) {
+  const info = jenis === 'SPPU';
+  const rows = D.data.filter(r => r[0] === owner).sort((a, b) => (a[4] || '').localeCompare(b[4] || '') || a[3].localeCompare(b[3]));
+  if (!rows.length) return;
+  const total = rows.reduce((s, r) => s + r[7], 0);
+  const btn = document.activeElement; if (btn && btn.tagName === 'BUTTON') btn.disabled = true;
+  try {
+    let nomor = '(DRAFT - belum bernomor)';
+    if (final) {
+      if (!confirm('Buat surat ' + (info ? 'pemberitahuan' : 'konfirmasi') + ' untuk ' + owner + ' (' + rows.length + ' invoice, total Rp ' + ang(total) + ')?\nNomor surat baru akan diambil dan dicatat.')) return;
+      nomor = (await server('nomorSurat', PIN, jenis, owner, D.tanggal, rows.length, Math.round(total))).nomor;
+    }
+    const as = await muatAset(), hari = D.hariIni, lalu = D.tanggal < hari;
+    const thn = [...new Set(rows.map(tahun))].sort();
+    const thnTeks = thn.length > 1 ? thn.slice(0, -1).join(', ') + ' dan ' + thn[thn.length - 1] : String(thn[0]);
+    const kpd = owner.replace(/^(PT\.?|CV\.?)\s*/i, m => m.trim().toUpperCase().replace(/\.$/, '') + ' ');
+    const posisi = lalu ? 'per tanggal ' + tglPanjang(D.tanggal) : 'pada saat surat ini diterbitkan';
+    const c = $('cetak'); c.className = 'surat';
+    const H = h => { const d = el('div'); d.innerHTML = h; return d; };
+    const esc = t => String(t).replace(/[&<>"]/g, m => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[m]));
+    const o = esc(owner);
+    const baris = rows.map((r, i) => '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + esc(r[3]) + '</td><td>' + esc(r[1]) + '</td><td style="text-align:right">' + ang(r[5]) + '</td><td style="text-align:right">' + ang(r[6]) + '</td><td style="text-align:right">' + ang(r[7]) + '</td></tr>').join('');
+    const usia = r => r[4] ? Math.max(0, Math.round((Date.parse(D.tanggal) - Date.parse(r[4])) / 864e5)) : null;
+    const tua = Math.max(0, ...rows.map(r => usia(r) || 0));
+    const jum = rows.reduce((s, r) => [s[0] + r[5], s[1] + r[6]], [0, 0]);
+    const barisI = rows.map((r, i) => '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + esc(r[3]) + '</td><td style="white-space:nowrap">' + tgl(r[4]) + '</td><td>' + esc(r[1]) + '</td><td style="text-align:right">' + ang(r[5]) + '</td><td style="text-align:right">' + ang(r[6]) + '</td><td style="text-align:right">' + ang(r[7]) + '</td><td style="text-align:right">' + (usia(r) == null ? '-' : usia(r)) + '</td></tr>').join('');
+    const baris2 = rows.map((r, i) => '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + esc(r[3]) + '</td><td style="text-align:right">' + ang(r[7]) + '</td><td style="height:9mm"></td><td></td></tr>').join('');
+    const kop = (as.logo ? '<div class="kop"><img src="data:image/jpeg;base64,' + as.logo + '"></div>' : '') +
+      '<div class="kaki">' + (as.wave ? '<img src="data:image/png;base64,' + as.wave + '">' : '') + '<div class="alamat">PT. GLOBAL LOGISTIK AGENSI<br><span>Teluk Kumai Barat No 113/3 Perak Utara<br>Surabaya 60165 Jawa Timur<br>Telp. : (031) 99095218 / 082133815070<br>Email : general@glossi.co.id<br>Website : www.glossi.co.id</span></div></div>' +
+      (final ? '' : '<div class="draft">DRAFT</div>');
+    const lampiran = '1 (satu) lembar Rincian Piutang';
+    const perihal = info ? 'Pemberitahuan Piutang Usaha' : 'Konfirmasi Piutang Usaha';
+    const pembuka = info
+      ? '<p>Sehubungan dengan administrasi piutang usaha pada PT Global Logistik Agensi (GLOSSI), bersama surat ini kami sampaikan bahwa berdasarkan catatan kami ' + (lalu ? 'per tanggal ' + tglPanjang(D.tanggal) : 'per tanggal surat ini diterbitkan') + ', masih terdapat piutang usaha atas nama ' + o + ' yang belum terselesaikan pembayarannya, dengan rincian sebagai berikut:</p>'
+      : '<p>Dalam rangka rekonsiliasi dan tertib administrasi piutang usaha PT Global Logistik Agensi (GLOSSI), bersama surat ini kami mohon kesediaan Bapak/Ibu untuk melakukan konfirmasi atas saldo piutang usaha ' + o + ' yang tercatat pada pembukuan kami per tanggal ' + (lalu ? tglPanjang(D.tanggal) : 'surat ini diterbitkan') + ', dengan rincian sebagai berikut:</p>';
+    const tabel = info
+      ? '<table class="rinci" style="font-size:8.5pt"><thead><tr><th>No</th><th>Nomor Invoice</th><th>Tgl Invoice</th><th>Vessel / Kapal</th><th>Total Tagihan (Rp)</th><th>Terbayar (Rp)</th><th>Piutang (Rp)</th><th>Usia (hari)</th></tr></thead><tbody>' + barisI +
+        '<tr class="tot"><td colspan="4" style="text-align:right">TOTAL</td><td style="text-align:right">' + ang(jum[0]) + '</td><td style="text-align:right">' + ang(jum[1]) + '</td><td style="text-align:right">' + ang(total) + '</td><td></td></tr></tbody></table>'
+      : '<table class="rinci"><thead><tr><th>No</th><th>Nomor Invoice</th><th>Vessel / Kapal</th><th>Total Tagihan (Rp)</th><th>Terbayar (Rp)</th><th>Piutang (Rp)</th></tr></thead><tbody>' + baris +
+        '<tr class="tot"><td colspan="3" style="text-align:right">TOTAL</td><td style="text-align:right">' + ang(jum[0]) + '</td><td style="text-align:right">' + ang(jum[1]) + '</td><td style="text-align:right">' + ang(total) + '</td></tr></tbody></table>';
+    const penutup = info
+      ? '<p>Dengan demikian, total piutang usaha ' + o + ' yang tercatat pada sistem kami ' + (lalu ? 'per tanggal ' + tglPanjang(D.tanggal) : 'hingga saat ini') + ' adalah sebesar <b>Rp ' + ang(total) + '</b> (dari ' + rows.length + ' invoice)' + (tua > 0 ? ', dengan usia piutang tertua \u00b1 ' + tua + ' hari sejak tanggal invoice' : '') + '.</p>' +
+        '<p>Surat ini bersifat pemberitahuan informasi mengenai posisi piutang usaha dan tidak memerlukan konfirmasi balasan. Apabila pembayaran atas sebagian atau seluruh tagihan di atas telah dilakukan sebelum surat ini diterima, kami mohon agar Bapak/Ibu berkenan mengabaikan surat ini dan mengirimkan bukti transfer kepada kami sebagai bahan rekonsiliasi. Apabila terdapat perbedaan data atau hal-hal yang perlu diklarifikasi, dapat menghubungi tim Account Receivable kami melalui email account@glossi.co.id (Bagas 088239629468).</p>' +
+        '<p>Demikian pemberitahuan ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.</p>'
+      : '<p>Dengan demikian, total piutang usaha ' + o + ' yang tercatat pada pembukuan kami ' + (lalu ? 'per tanggal ' + tglPanjang(D.tanggal) : 'hingga saat ini') + ' adalah sebesar <b>Rp ' + ang(total) + '</b> (dari ' + rows.length + ' invoice), yang berasal dari invoice tahun ' + thnTeks + '.</p>' +
+        '<p>Sehubungan dengan hal tersebut, kami mohon Bapak/Ibu berkenan mengonfirmasi rencana/komitmen tanggal pembayaran atau penyelesaian atas piutang di atas, dengan mengisi dan mengembalikan Lembar Konfirmasi terlampir (halaman berikutnya), atau melalui email account@glossi.co.id (Bagas 088239629468).</p>' +
+        '<p>Apabila terdapat perbedaan data pada rincian piutang di atas, kami mohon agar disertakan keterangannya pada Lembar Konfirmasi agar dapat kami telusuri dan rekonsiliasi bersama. Surat ini kami sampaikan untuk keperluan konfirmasi dan kepastian jadwal penyelesaian piutang.</p>' +
+        '<p>Demikian permohonan konfirmasi ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.</p>';
+    const lembar = info ? '' :
+      '<div class="hal2"><h4>LEMBAR KONFIRMASI PIUTANG USAHA</h4><p style="text-align:center;margin:0 0 8px">Ref. Surat No. ' + esc(nomor) + ' \u2014 ' + o + '</p>' +
+      '<p>Kami yang bertanda tangan di bawah ini, mewakili ' + o + ', menyatakan bahwa rincian piutang usaha kepada PT Global Logistik Agensi (GLOSSI) di bawah ini telah kami periksa, dan dengan ini kami sampaikan komitmen tanggal pembayaran/penyelesaiannya sebagai berikut:</p>' +
+      '<table class="rinci"><thead><tr><th>No</th><th>Nomor Invoice</th><th>Piutang (Rp)</th><th>Komitmen Tanggal Bayar</th><th>Keterangan</th></tr></thead><tbody>' + baris2 +
+      '<tr class="tot"><td colspan="2" style="text-align:right">TOTAL</td><td style="text-align:right">' + ang(total) + '</td><td></td><td></td></tr></tbody></table>' +
+      '<div style="page-break-inside:avoid"><p>Catatan tambahan (opsional):</p><div style="border-bottom:1px solid #777;height:9mm"></div><div style="border-bottom:1px solid #777;height:9mm"></div>' +
+      '<p style="margin-top:12px">Surabaya, ______________________ ' + hari.slice(0, 4) + '</p><div style="height:22mm"></div><p style="margin:0">(______________________________)<br>Nama &amp; Jabatan<br>Tanda Tangan &amp; Cap Perusahaan</p></div></div>';
+    const isi = '<div class="isi">' +
+      '<table class="hd"><tr><td style="width:28mm">Nomor</td><td style="width:4mm">:</td><td><b>' + esc(nomor) + '</b></td></tr>' +
+      '<tr><td>Lampiran</td><td>:</td><td>' + lampiran + '</td></tr><tr><td>Perihal</td><td>:</td><td><b>' + perihal + '</b></td></tr></table>' +
+      '<p style="text-align:right;margin:10px 0">Surabaya, ' + tglPanjang(hari) + '</p>' +
+      '<p style="margin:0">Kepada Yth.<br><b>Pimpinan ' + o + '</b><br>di Tempat</p><p>Dengan hormat,</p>' +
+      pembuka + tabel + penutup +
+      '<div style="page-break-inside:avoid;margin-top:6px"><p style="margin:0">Hormat kami,<br>PT Global Logistik Agensi</p>' + (final ? '<img src="' + QR + '" style="width:24mm;display:block;margin:4px 0">' : '<div style="height:28mm"></div>') + '<b>Johan Raditya</b><br>Finance Manager</div>' +
+      lembar + '</div>';
+    c.replaceChildren(H(kop), H('<table class="lay"><thead><tr><td><div style="height:36mm"></div></td></tr></thead><tbody><tr><td>' + isi + '</td></tr></tbody><tfoot><tr><td><div style="height:50mm"></div></td></tr></tfoot></table>'));
+    document.title = (final ? nomor : 'DRAFT surat ' + (info ? 'pemberitahuan ' : 'konfirmasi ') + owner);
+    document.body.classList.add('printing');
+    setTimeout(() => window.print(), 300);
+  } catch (e) { alert(e.message); }
+  finally { if (btn && btn.tagName === 'BUTTON') btn.disabled = false; }
+}
+window.onafterprint = () => { document.body.classList.remove('printing'); $('cetak').className = ''; document.title = 'Piutang Usaha per Customer - GLOSSI'; };
 
 function isiPilihan() {
   const pilihO = $('fOwner').value, pilihC = $('fCabang').value;
